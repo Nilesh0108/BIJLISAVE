@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+*.db
+*.sqlite3
+ml/saved_models/*.joblib
+dataset/processed/*
+dataset/raw/*_test_batch.csv
+.vscode/

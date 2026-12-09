@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Consumption Analytics{% endblock %}
+{% block page_title %}Electricity Consumption Analytics{% endblock %}
+
+{% block content %}
+<div class="panel-card p-3 mb-3 d-flex gap-2 align-items-center flex-wrap">
+    <label class="small fw-semibold mb-0">Filter Category:</label>
+    <select id="analyticsType" class="form-select form-select-sm" style="width: 180px;">
+        <option value="">All Categories</option>
+        <option value="residential">Residential</option>
+        <option value="commercial">Commercial</option>
+        <option value="industrial">Industrial</option>
+        <option value="agricultural">Agricultural</option>
+    </select>
+    <label class="small fw-semibold mb-0 ms-2">Window:</label>
+    <select id="analyticsDays" class="form-select form-select-sm" style="width: 140px;">
+        <option value="30">Last 30 Days</option>
+        <option value="60">Last 60 Days</option>
+        <option value="90" selected>Last 90 Days</option>
+    </select>
+    <button class="btn btn-primary btn-sm" onclick="loadAnalytics()">Apply</button>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-8">
+        <div class="panel-card p-3">
+            <h6 class="fw-semibold mb-2">Daily Consumption Trend</h6>
+            <div id="dailyTrendChart" style="height: 300px;"></div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="panel-card p-3">
+            <h6 class="fw-semibold mb-2">Category Comparison (kWh)</h6>
+            <div id="categoryChart" style="height: 300px;"></div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="panel-card p-3">
+            <h6 class="fw-semibold mb-2">Monthly Consumption Summary</h6>
+            <div id="monthlyChart" style="height: 260px;"></div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="panel-card p-3">
+            <h6 class="fw-semibold mb-2">Category Metrics</h6>
+            <div class="table-responsive">
+                <table class="table table-sm small mb-0">
+                    <thead class="table-light">
+                        <tr><th>Category</th><th>Consumers</th><th>Total kWh</th><th>Avg kWh</th><th>Max kWh</th></tr>
+                    </thead>
+                    <tbody id="catTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+async function loadAnalytics() {
+    const type = document.getElementById('analyticsType').value;
+    const days = document.getElementById('analyticsDays').value;
+    const qs = new URLSearchParams({ days });
+    if (type) qs.append('consumer_type', type);
+
+    const res = await apiFetch('/api/v1/dashboard/consumption?' + qs.toString());
+    const d = res.data;
+    renderConsumptionLineChart('dailyTrendChart', d.daily || []);
+    renderCategoryBarChart('categoryChart', d.by_category || []);
+    renderMonthlyBarChart('monthlyChart', d.monthly || []);
+
+    document.getElementById('catTableBody').innerHTML = (d.by_category || []).map(c => `
+        <tr>
+            <td class="text-capitalize fw-semibold">${c.consumer_type}</td>
+            <td>${c.consumer_count}</td>
+            <td>${Number(c.total_kwh).toLocaleString()}</td>
+            <td>${c.avg_kwh}</td>
+            <td>${c.max_kwh}</td>
+        </tr>
+    `).join('');
+}
+document.addEventListener('DOMContentLoaded', loadAnalytics);
+</script>
+{% endblock %}

@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Users & Audit Logs{% endblock %}
+{% block page_title %}User Administration &amp; Audit Logs{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+    <div class="col-lg-5">
+        <div class="panel-card p-3 mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h6 class="fw-semibold mb-0">Registered Users</h6>
+                <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#addUserModal">+ Add User</button>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm small mb-0">
+                    <thead class="table-light"><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th></tr></thead>
+                    <tbody>
+                        {% for u in users %}
+                        <tr>
+                            <td class="fw-semibold">{{ u.name }}</td>
+                            <td>{{ u.email }}</td>
+                            <td><span class="badge bg-primary text-uppercase">{{ u.role }}</span></td>
+                            <td><span class="badge {% if u.status == 'active' %}bg-success{% else %}bg-secondary{% endif %}">{{ u.status }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="panel-card p-3">
+            <h6 class="fw-semibold mb-3">Recent System Audit Logs</h6>
+            <div class="table-responsive" style="max-height: 460px;">
+                <table class="table table-sm small mb-0">
+                    <thead class="table-light"><tr><th>Time</th><th>User</th><th>Action</th><th>Details</th></tr></thead>
+                    <tbody>
+                        {% for l in audit_logs %}
+                        <tr>
+                            <td class="text-muted">{{ l.timestamp }}</td>
+                            <td>{{ l.user_name or 'System' }}</td>
+                            <td><code>{{ l.action }}</code></td>
+                            <td>{{ l.details or '' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add User Modal -->
+<div class="modal fade" id="addUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-semibold">Create User Account</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="addUserForm">
+                <div class="modal-body">
+                    <div class="mb-2"><label class="form-label small">Full Name</label><input type="text" name="name" class="form-control form-control-sm" required></div>
+                    <div class="mb-2"><label class="form-label small">Email</label><input type="email" name="email" class="form-control form-control-sm" required></div>
+                    <div class="mb-2"><label class="form-label small">Password</label><input type="password" name="password" class="form-control form-control-sm" required></div>
+                    <div class="mb-2">
+                        <label class="form-label small">Role</label>
+                        <select name="role" class="form-select form-select-sm">
+                            <option value="officer">Officer</option>
+                            <option value="inspector">Inspector</option>
+                            <option value="admin">Admin</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer"><button type="submit" class="btn btn-primary btn-sm">Create Account</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.getElementById('addUserForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const payload = Object.fromEntries(new FormData(e.target).entries());
+    try {
+        await apiFetch('/api/v1/users', { method: 'POST', body: JSON.stringify(payload) });
+        location.reload();
+    } catch (err) {
+        alert(err.message);
+    }
+});
+</script>
+{% endblock %}

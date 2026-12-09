@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Electricity Monitoring Dashboard{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card d-flex justify-content-between align-items-start">
+            <div>
+                <div class="kpi-label">Consumers</div>
+                <div class="kpi-value mt-1">{{ summary.total_consumers }}</div>
+            </div>
+            <span class="kpi-icon bg-primary bg-opacity-10 text-primary"><i class="bi bi-people"></i></span>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card d-flex justify-content-between align-items-start">
+            <div>
+                <div class="kpi-label">Meters</div>
+                <div class="kpi-value mt-1">{{ summary.total_meters }}</div>
+                <div class="small text-danger">{{ summary.faulty_meters }} faulty</div>
+            </div>
+            <span class="kpi-icon bg-info bg-opacity-10 text-info"><i class="bi bi-cpu"></i></span>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card d-flex justify-content-between align-items-start">
+            <div>
+                <div class="kpi-label">Readings</div>
+                <div class="kpi-value mt-1">{{ "{:,}".format(summary.total_readings) }}</div>
+            </div>
+            <span class="kpi-icon bg-secondary bg-opacity-10 text-secondary"><i class="bi bi-database"></i></span>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card d-flex justify-content-between align-items-start">
+            <div>
+                <div class="kpi-label">Total kWh</div>
+                <div class="kpi-value mt-1">{{ "{:,.0f}".format(summary.total_units_kwh) }}</div>
+            </div>
+            <span class="kpi-icon bg-success bg-opacity-10 text-success"><i class="bi bi-lightning-charge"></i></span>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card d-flex justify-content-between align-items-start">
+            <div>
+                <div class="kpi-label">Open Anomalies</div>
+                <div class="kpi-value text-warning mt-1">{{ summary.open_anomalies }}</div>
+                <div class="small text-danger">{{ summary.high_risk_anomalies }} High/Critical</div>
+            </div>
+            <span class="kpi-icon bg-warning bg-opacity-10 text-warning"><i class="bi bi-exclamation-triangle"></i></span>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card d-flex justify-content-between align-items-start">
+            <div>
+                <div class="kpi-label">Inspections</div>
+                <div class="kpi-value mt-1">{{ summary.pending_inspections }}</div>
+                <div class="small text-success">{{ summary.completed_inspections }} completed</div>
+            </div>
+            <span class="kpi-icon bg-success bg-opacity-10 text-success"><i class="bi bi-clipboard-check"></i></span>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="panel-card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="fw-semibold mb-0">Daily Consumption Trend (30 Days)</h6>
+                <a href="{{ url_for('dashboard.analytics_page') }}" class="btn btn-sm btn-link text-decoration-none p-0">Full Analytics &rarr;</a>
+            </div>
+            <div id="dashConsumptionChart" style="height: 270px;"></div>
+        </div>
+    </div>
+    <div class="col-lg-3">
+        <div class="panel-card p-3 h-100">
+            <h6 class="fw-semibold mb-2">Area Anomalies</h6>
+            <div id="dashAreaChart" style="height: 270px;"></div>
+        </div>
+    </div>
+    <div class="col-lg-3">
+        <div class="panel-card p-3 h-100">
+            <h6 class="fw-semibold mb-2">Risk Breakdown</h6>
+            <div id="dashRiskDonut" style="height: 270px;"></div>
+        </div>
+    </div>
+</div>
+
+<div class="panel-card p-3">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h6 class="fw-semibold mb-0">Top Priority Anomaly Alerts</h6>
+            <small class="text-muted">Prioritized by combined ML + statistical risk score for field verification.</small>
+        </div>
+        <a href="{{ url_for('anomalies.anomalies_page') }}" class="btn btn-sm btn-primary">Review &amp; Assign Cases</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>Meter</th>
+                    <th>Consumer</th>
+                    <th>Area</th>
+                    <th>Detected Pattern</th>
+                    <th>Reason</th>
+                    <th>Risk Score</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in recent_anomalies %}
+                <tr>
+                    <td class="fw-semibold">{{ a.meter_code }}</td>
+                    <td>{{ a.consumer_name }}</td>
+                    <td>{{ a.area_name }}</td>
+                    <td>{{ a.anomaly_type }}</td>
+                    <td class="text-muted" style="max-width: 240px;">{{ a.explanation }}</td>
+                    <td class="fw-bold">{{ a.risk_score }}</td>
+                    <td><span class="badge badge-risk-{{ a.risk_category }}">{{ a.risk_category }}</span></td>
+                    <td><span class="badge bg-secondary">{{ a.status }}</span></td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="text-center text-muted py-3">No anomalies detected yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    try {
+        const [cons, areas, anoms] = await Promise.all([
+            apiFetch('/api/v1/dashboard/consumption?days=30'),
+            apiFetch('/api/v1/dashboard/areas'),
+            apiFetch('/api/v1/dashboard/anomalies'),
+        ]);
+        renderConsumptionLineChart('dashConsumptionChart', cons.data.daily || []);
+        renderAreaBarChart('dashAreaChart', areas.data.areas || []);
+        renderRiskDonutChart('dashRiskDonut', anoms.data.by_risk || []);
+    } catch (e) {
+        console.warn('Chart load error:', e);
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Consumers{% endblock %}
+{% block page_title %}Consumer Management{% endblock %}
+
+{% block content %}
+<div class="panel-card p-3 mb-3">
+    <form class="row g-2 align-items-end" method="GET">
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold">Search ID or Name</label>
+            <input type="text" name="search" value="{{ filters.search }}" class="form-control form-control-sm" placeholder="CON-1001 or name...">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Category</label>
+            <select name="consumer_type" class="form-select form-select-sm">
+                <option value="">All Categories</option>
+                {% for t in ['residential', 'commercial', 'industrial', 'agricultural'] %}
+                <option value="{{ t }}" {% if filters.consumer_type == t %}selected{% endif %}>{{ t|title }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold">Area</label>
+            <select name="area_id" class="form-select form-select-sm">
+                <option value="">All Areas</option>
+                {% for ar in areas %}
+                <option value="{{ ar.area_id }}" {% if filters.area_id|string == ar.area_id|string %}selected{% endif %}>{{ ar.area_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Filter</button>
+            {% if current_user and current_user.role == 'admin' %}
+            <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#addConsumerModal">+ Add</button>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+<div class="panel-card p-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Code</th>
+                    <th>Consumer Name</th>
+                    <th>Category</th>
+                    <th>Area</th>
+                    <th>Sanctioned Load (kW)</th>
+                    <th>Meters</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in consumers %}
+                <tr>
+                    <td class="fw-semibold">{{ c.consumer_code }}</td>
+                    <td>{{ c.name }}</td>
+                    <td><span class="badge bg-info text-dark text-capitalize">{{ c.consumer_type }}</span></td>
+                    <td>{{ c.area_name }}</td>
+                    <td>{{ c.sanctioned_load_kw }}</td>
+                    <td>{{ c.meter_count }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted py-3">No consumers found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Add Consumer Modal -->
+<div class="modal fade" id="addConsumerModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-semibold">Register New Consumer</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="addConsumerForm">
+                <div class="modal-body">
+                    <div class="mb-2">
+                        <label class="form-label small">Consumer Code</label>
+                        <input type="text" name="consumer_code" class="form-control form-control-sm" placeholder="CON-2001" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small">Name</label>
+                        <input type="text" name="name" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small">Category</label>
+                        <select name="consumer_type" class="form-select form-select-sm">
+                            <option value="residential">Residential</option>
+                            <option value="commercial">Commercial</option>
+                            <option value="industrial">Industrial</option>
+                            <option value="agricultural">Agricultural</option>
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small">Area</label>
+                        <select name="area_id" class="form-select form-select-sm">
+                            {% for ar in areas %}
+                            <option value="{{ ar.area_id }}">{{ ar.area_name }} ({{ ar.district }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small">Sanctioned Load (kW)</label>
+                        <input type="number" step="0.5" name="sanctioned_load_kw" value="3.0" class="form-control form-control-sm" required>
+                    </div>
+                    <div id="consumerMsg" class="small mt-2"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary btn-sm">Save Consumer</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.getElementById('addConsumerForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const payload = Object.fromEntries(new FormData(form).entries());
+    const msg = document.getElementById('consumerMsg');
+    try {
+        await apiFetch('/api/v1/consumers', { method: 'POST', body: JSON.stringify(payload) });
+        location.reload();
+    } catch (err) {
+        msg.className = 'small text-danger mt-2';
+        msg.textContent = err.message;
+    }
+});
+</script>
+{% endblock %}

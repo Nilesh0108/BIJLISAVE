@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Inspections{% endblock %}
+{% block page_title %}Field Inspection Management{% endblock %}
+
+{% block content %}
+<div class="panel-card p-3 mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <form method="GET" class="d-flex gap-2">
+        <select name="status" class="form-select form-select-sm" style="width: 180px;">
+            <option value="">All Statuses</option>
+            {% for s in ['pending', 'assigned', 'completed', 'inconclusive'] %}
+            <option value="{{ s }}" {% if status_filter == s %}selected{% endif %}>{{ s|title }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    </form>
+</div>
+
+<div class="panel-card p-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Case #</th>
+                    <th>Meter / Consumer</th>
+                    <th>Area</th>
+                    <th>Anomaly</th>
+                    <th>Risk</th>
+                    <th>Inspector</th>
+                    <th>Date</th>
+                    <th>Status</th>
+                    <th>Outcome</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for i in inspections %}
+                <tr>
+                    <td>#{{ i.inspection_id }}</td>
+                    <td class="fw-semibold">{{ i.meter_code }}<div class="text-muted fw-normal">{{ i.consumer_name }}</div></td>
+                    <td>{{ i.area_name }}</td>
+                    <td>{{ i.anomaly_type }}</td>
+                    <td><span class="badge badge-risk-{{ i.risk_category }}">{{ i.risk_category }} ({{ i.risk_score }})</span></td>
+                    <td>{{ i.inspector_name }}</td>
+                    <td>{{ i.inspection_date or '-' }}</td>
+                    <td><span class="badge bg-secondary">{{ i.status }}</span></td>
+                    <td>
+                        {% if i.confirmed_theft == 1 %}
+                        <span class="badge bg-danger">Theft Confirmed</span>
+                        {% elif i.confirmed_theft == 0 %}
+                        <span class="badge bg-success">Not Confirmed</span>
+                        {% else %}
+                        <span class="text-muted">Pending</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <button class="btn btn-outline-primary btn-sm py-0 px-2"
+                                onclick='openInspectModal({{ i|tojson }})'>
+                            Update
+                        </button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="10" class="text-center text-muted py-3">No inspection cases found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Update Inspection Modal -->
+<div class="modal fade" id="inspectModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-semibold" id="inspectModalTitle">Update Inspection Findings</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="inspectForm">
+                <input type="hidden" id="inspectId">
+                <div class="modal-body">
+                    <div class="mb-2">
+                        <label class="form-label small">Inspection Status</label>
+                        <select id="inspectStatus" class="form-select form-select-sm">
+                            <option value="assigned">Assigned</option>
+                            <option value="completed">Completed</option>
+                            <option value="inconclusive">Inconclusive</option>
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small">Verification Outcome</label>
+                        <select id="inspectTheft" class="form-select form-select-sm">
+                            <option value="">Pending / Not Determined</option>
+                            <option value="false">No Theft / Normal or Faulty Meter</option>
+                            <option value="true">Theft / Tampering Confirmed</option>
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small">Inspection Date</label>
+                        <input type="date" id="inspectDate" class="form-control form-control-sm">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small">Physical Findings &amp; Remarks</label>
+                        <textarea id="inspectFindings" rows="3" class="form-control form-control-sm" placeholder="Record meter seal condition, load check, remarks..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary btn-sm">Save Findings</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function openInspectModal(item) {
+    document.getElementById('inspectId').value = item.inspection_id;
+    document.getElementById('inspectModalTitle').textContent = `Inspection #${item.inspection_id} (${item.meter_code})`;
+    document.getElementById('inspectStatus').value = item.status || 'assigned';
+    document.getElementById('inspectDate').value = item.inspection_date || '';
+    document.getElementById('inspectFindings').value = item.findings || '';
+    document.getElementById('inspectTheft').value = item.confirmed_theft === 1 ? 'true' : (item.confirmed_theft === 0 ? 'false' : '');
+    new bootstrap.Modal(document.getElementById('inspectModal')).show();
+}
+
+document.getElementById('inspectForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('inspectId').value;
+    const theftRaw = document.getElementById('inspectTheft').value;
+    const payload = {
+        status: document.getElementById('inspectStatus').value,
+        findings: document.getElementById('inspectFindings').value,
+        inspection_date: document.getElementById('inspectDate').value || null,
+        confirmed_theft: theftRaw === '' ? null : (theftRaw === 'true')
+    };
+    try {
+        await apiFetch(`/api/v1/inspections/${id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        location.reload();
+    } catch (err) {
+        alert(err.message);
+    }
+});
+</script>
+{% endblock %}

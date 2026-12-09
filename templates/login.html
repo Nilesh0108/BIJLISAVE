@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | BijliSave</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+<div class="login-shell">
+    <div class="login-card">
+        <div class="text-center mb-4">
+            <div class="fs-2 fw-bold text-primary">
+                <i class="bi bi-lightning-charge-fill text-warning"></i> BijliSave
+            </div>
+            <p class="text-muted small mb-0">Intelligent Electricity Theft &amp; Consumption Anomaly Detection</p>
+        </div>
+
+        {% if error %}
+        <div class="alert alert-danger py-2 small">{{ error }}</div>
+        {% endif %}
+
+        <form method="POST" action="{{ url_for('auth.login_page', next=request.args.get('next', '')) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="mb-3">
+                <label class="form-label small fw-semibold">Email Address</label>
+                <input type="email" name="email" class="form-control" placeholder="officer@bijlisave.in" required autofocus>
+            </div>
+            <div class="mb-3">
+                <label class="form-label small fw-semibold">Password</label>
+                <input type="password" name="password" class="form-control" placeholder="Enter password" required>
+            </div>
+            <button type="submit" class="btn btn-primary w-100 fw-semibold py-2">Sign In</button>
+        </form>
+
+        <div class="mt-4 pt-3 border-top small text-muted">
+            <div class="fw-semibold mb-1">Demo Credentials (SIH Prototype):</div>
+            <div>Admin: <code>admin@bijlisave.in</code> / <code>Admin@123</code></div>
+            <div>Officer: <code>officer@bijlisave.in</code> / <code>Officer@123</code></div>
+            <div>Inspector: <code>inspector@bijlisave.in</code> / <code>Inspector@123</code></div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

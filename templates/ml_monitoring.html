@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}ML Model Monitoring{% endblock %}
+{% block page_title %}Machine Learning Model Monitoring{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <div class="panel-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                    <h6 class="fw-semibold mb-1">Active Detection Model</h6>
+                    <div class="small text-muted">{{ active_model.algorithm if active_model else 'Not trained yet' }}</div>
+                </div>
+                {% if current_user and current_user.role == 'admin' %}
+                <button class="btn btn-primary btn-sm" onclick="retrainModel()">
+                    <i class="bi bi-arrow-repeat"></i> Retrain Model
+                </button>
+                {% endif %}
+            </div>
+            {% if active_model %}
+            <div class="small">
+                <div><strong>Version:</strong> <code>{{ active_model.model_version }}</code></div>
+                <div><strong>Training Date:</strong> {{ active_model.training_date }}</div>
+                <div><strong>Parameters:</strong> <code>{{ active_model.parameters }}</code></div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="panel-card p-4 h-100">
+            <h6 class="fw-semibold mb-3">Validation Evaluation Metrics</h6>
+            {% if eval_data %}
+            <div class="row g-2 text-center">
+                <div class="col"><div class="kpi-card p-2"><div class="kpi-label">Accuracy</div><div class="fs-5 fw-bold text-primary">{{ "%.1f"|format((eval_data.accuracy or 0) * 100) }}%</div></div></div>
+                <div class="col"><div class="kpi-card p-2"><div class="kpi-label">Precision</div><div class="fs-5 fw-bold">{{ "%.1f"|format(eval_data.precision * 100) }}%</div></div></div>
+                <div class="col"><div class="kpi-card p-2"><div class="kpi-label">Recall</div><div class="fs-5 fw-bold">{{ "%.1f"|format(eval_data.recall * 100) }}%</div></div></div>
+                <div class="col"><div class="kpi-card p-2"><div class="kpi-label">F1 Score</div><div class="fs-5 fw-bold text-success">{{ "%.1f"|format(eval_data.f1_score * 100) }}%</div></div></div>
+                <div class="col"><div class="kpi-card p-2"><div class="kpi-label">FPR</div><div class="fs-5 fw-bold">{{ "%.1f"|format(eval_data.false_positive_rate * 100) }}%</div></div></div>
+            </div>
+            <div class="small text-muted mt-3">
+                Latency: <strong>{{ eval_data.detection_latency_ms }} ms</strong> on {{ eval_data.total_validation_records }} labelled validation records.
+                {% if eval_data.confusion_matrix %}
+                | TP: <strong>{{ eval_data.confusion_matrix.tp }}</strong>, FP: <strong>{{ eval_data.confusion_matrix.fp }}</strong>, FN: <strong>{{ eval_data.confusion_matrix.fn }}</strong>, TN: <strong>{{ eval_data.confusion_matrix.tn }}</strong>
+                {% endif %}
+            </div>
+            {% else %}
+            <p class="small text-muted">No evaluation metrics recorded yet.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="panel-card p-3">
+    <h6 class="fw-semibold mb-3">Model Version History</h6>
+    <div class="table-responsive">
+        <table class="table table-sm small align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>Version</th><th>Algorithm</th><th>Training Date</th><th>Parameters</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+                {% for m in model_runs %}
+                <tr>
+                    <td><code>{{ m.model_version }}</code></td>
+                    <td>{{ m.algorithm }}</td>
+                    <td>{{ m.training_date }}</td>
+                    <td><code>{{ m.parameters }}</code></td>
+                    <td>{% if m.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Archived</span>{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+async function retrainModel() {
+    if (!confirm('Retrain Isolation Forest model on all valid database readings?')) return;
+    try {
+        const res = await apiFetch('/api/v1/ml/train', { method: 'POST', body: JSON.stringify({}) });
+        alert(`Trained new model ${res.data.model_version} (F1: ${(res.data.evaluation_metrics.f1_score * 100).toFixed(1)}%)`);
+        location.reload();
+    } catch (err) {
+        alert('Retrain failed: ' + err.message);
+    }
+}
+</script>
+{% endblock %}

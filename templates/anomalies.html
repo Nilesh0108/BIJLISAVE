@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}Anomalies{% endblock %}
+{% block page_title %}Anomaly Detection &amp; Risk Prioritisation{% endblock %}
+
+{% block content %}
+<div class="panel-card p-3 mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <form method="GET" class="d-flex gap-2 flex-wrap">
+        <select name="risk_category" class="form-select form-select-sm" style="width: 160px;">
+            <option value="">All Risk Levels</option>
+            {% for r in ['Critical', 'High', 'Moderate', 'Low'] %}
+            <option value="{{ r }}" {% if filters.risk_category == r %}selected{% endif %}>{{ r }}</option>
+            {% endfor %}
+        </select>
+        <select name="status" class="form-select form-select-sm" style="width: 160px;">
+            <option value="">All Statuses</option>
+            {% for s in ['open', 'under_review', 'escalated', 'closed'] %}
+            <option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    </form>
+    <button class="btn btn-warning btn-sm fw-semibold" onclick="runDetection()">
+        <i class="bi bi-cpu"></i> Run ML Anomaly Detection
+    </button>
+</div>
+
+<div class="alert alert-info py-2 small">
+    <i class="bi bi-shield-check"></i> <strong>Decision-Support Notice:</strong> Anomaly and risk scores prioritize field investigations. They do not independently confirm electricity theft.
+</div>
+
+<div class="panel-card p-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Meter</th>
+                    <th>Consumer / Area</th>
+                    <th>Anomaly Type</th>
+                    <th>ML Score</th>
+                    <th>Z-Score</th>
+                    <th>Risk Score</th>
+                    <th>Priority</th>
+                    <th>Explanation</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in anomalies %}
+                <tr>
+                    <td>#{{ a.anomaly_id }}</td>
+                    <td class="fw-semibold">{{ a.meter_code }}</td>
+                    <td>{{ a.consumer_name }}<div class="text-muted" style="font-size:0.75rem;">{{ a.area_name }}</div></td>
+                    <td>{{ a.anomaly_type }}</td>
+                    <td>{{ "%.4f"|format(a.anomaly_score) }}</td>
+                    <td>{{ "%.2f"|format(a.z_score or 0) }}</td>
+                    <td class="fw-bold">{{ a.risk_score }}</td>
+                    <td><span class="badge badge-risk-{{ a.risk_category }}">{{ a.risk_category }}</span></td>
+                    <td style="max-width: 240px;">{{ a.explanation }}</td>
+                    <td><span class="badge bg-secondary">{{ a.status }}</span></td>
+                    <td>
+                        <button class="btn btn-outline-primary btn-sm py-0 px-2" onclick="openAssignModal({{ a.anomaly_id }}, '{{ a.meter_code }}')">
+                            Assign
+                        </button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="11" class="text-center text-muted py-3">No anomaly records match the selected filters.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Assign Inspection Modal -->
+<div class="modal fade" id="assignModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-semibold" id="assignModalTitle">Assign Field Inspection</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="assignForm">
+                <input type="hidden" name="anomaly_id" id="assignAnomalyId">
+                <div class="modal-body">
+                    <div class="mb-2">
+                        <label class="form-label small">Field Inspector</label>
+                        <select name="inspector_id" class="form-select form-select-sm" required>
+                            {% for insp in inspectors %}
+                            <option value="{{ insp.user_id }}">{{ insp.name }} ({{ insp.email }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small">Scheduled Inspection Date</label>
+                        <input type="date" name="inspection_date" value="2026-12-06" class="form-control form-control-sm" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary btn-sm">Assign Case</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+async function runDetection() {
+    try {
+        const res = await apiFetch('/api/v1/ml/detect', {
+            method: 'POST',
+            body: JSON.stringify({ replace_open: true })
+        });
+        alert(`Detection complete (${res.model_version}): ${res.anomalies_detected} anomalies flagged across ${res.total_readings_analyzed} readings.`);
+        location.reload();
+    } catch (err) {
+        alert('Detection failed: ' + err.message);
+    }
+}
+
+function openAssignModal(anomalyId, meterCode) {
+    document.getElementById('assignAnomalyId').value = anomalyId;
+    document.getElementById('assignModalTitle').textContent = `Assign Inspection for ${meterCode} (#${anomalyId})`;
+    new bootstrap.Modal(document.getElementById('assignModal')).show();
+}
+
+document.getElementById('assignForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const payload = Object.fromEntries(new FormData(e.target).entries());
+    try {
+        await apiFetch('/api/v1/inspections', { method: 'POST', body: JSON.stringify(payload) });
+        location.reload();
+    } catch (err) {
+        alert(err.message);
+    }
+});
+</script>
+{% endblock %}

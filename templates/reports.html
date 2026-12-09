@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block page_title %}Analytical &amp; Operational Reports{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+    {% for rtype, rtitle, rdesc in [
+        ('all', 'Comprehensive Monitoring Report', 'Includes consumption trends, top anomalies, field inspections, and area analytics.'),
+        ('anomalies', 'Anomaly & Risk Report', 'Detailed breakdown of ML and statistical anomaly detections prioritized by risk score.'),
+        ('inspections', 'Field Inspection Report', 'Assigned cases, inspector remarks, and physical verification outcomes.'),
+        ('areas', 'Area-Wise Analytics Report', 'Geographical distribution of electricity usage and anomaly concentration.')
+    ] %}
+    <div class="col-md-6">
+        <div class="panel-card p-4 h-100 d-flex flex-column justify-content-between">
+            <div>
+                <h6 class="fw-semibold">{{ rtitle }}</h6>
+                <p class="small text-muted">{{ rdesc }}</p>
+            </div>
+            <div class="d-flex gap-2 mt-2">
+                <a href="/api/v1/reports/export/pdf?type={{ rtype }}" class="btn btn-outline-danger btn-sm">
+                    <i class="bi bi-file-earmark-pdf"></i> Export PDF
+                </a>
+                <a href="/api/v1/reports/export/excel?type={{ rtype }}" class="btn btn-outline-success btn-sm">
+                    <i class="bi bi-file-earmark-excel"></i> Export Excel (.xlsx)
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

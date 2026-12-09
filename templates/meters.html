@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Meters{% endblock %}
+{% block page_title %}Electricity Meter Management{% endblock %}
+
+{% block content %}
+<div class="panel-card p-3 mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <form method="GET" class="d-flex gap-2 align-items-center">
+        <select name="status" class="form-select form-select-sm" style="width: 180px;">
+            <option value="">All Meter Statuses</option>
+            <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+            <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive</option>
+            <option value="faulty" {% if status_filter == 'faulty' %}selected{% endif %}>Faulty</option>
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+    </form>
+    {% if current_user and current_user.role == 'admin' %}
+    <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#addMeterModal">+ Register Meter</button>
+    {% endif %}
+</div>
+
+<div class="panel-card p-3">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Meter Code</th>
+                    <th>Consumer</th>
+                    <th>Feeder</th>
+                    <th>Area</th>
+                    <th>Type</th>
+                    <th>Installed</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in meters %}
+                <tr>
+                    <td class="fw-semibold">{{ m.meter_code }}</td>
+                    <td>{{ m.consumer_name }} <span class="text-muted">({{ m.consumer_code }})</span></td>
+                    <td>{{ m.feeder_code }}</td>
+                    <td>{{ m.area_name }}</td>
+                    <td class="text-capitalize">{{ m.meter_type }}</td>
+                    <td>{{ m.installation_date }}</td>
+                    <td>
+                        <span class="badge {% if m.meter_status == 'active' %}bg-success{% elif m.meter_status == 'faulty' %}bg-danger{% else %}bg-secondary{% endif %}">
+                            {{ m.meter_status }}
+                        </span>
+                    </td>
+                    <td>
+                        <button class="btn btn-outline-primary btn-xs btn-sm py-0 px-2" onclick="viewReadings({{ m.meter_id }}, '{{ m.meter_code }}')">
+                            Readings
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Readings Modal -->
+<div class="modal fade" id="readingsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-semibold" id="readingsModalTitle">Meter Readings</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="table-responsive" style="max-height: 360px;">
+                    <table class="table table-sm small">
+                        <thead><tr><th>Timestamp</th><th>Units (kWh)</th><th>Voltage</th><th>Power Factor</th><th>Status</th></tr></thead>
+                        <tbody id="readingsBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Register Meter Modal -->
+<div class="modal fade" id="addMeterModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-semibold">Register Electricity Meter</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="addMeterForm">
+                <div class="modal-body">
+                    <div class="mb-2">
+                        <label class="form-label small">Meter Code</label>
+                        <input type="text" name="meter_code" class="form-control form-control-sm" placeholder="MTR-2001" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small">Consumer</label>
+                        <select name="consumer_id" class="form-select form-select-sm">
+                            {% for c in consumers %}
+                            <option value="{{ c.consumer_id }}">{{ c.consumer_code }} - {{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small">Feeder</label>
+                        <select name="feeder_id" class="form-select form-select-sm">
+                            {% for f in feeders %}
+                            <option value="{{ f.feeder_id }}">{{ f.feeder_code }} ({{ f.area_name }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col">
+                            <label class="form-label small">Meter Type</label>
+                            <select name="meter_type" class="form-select form-select-sm">
+                                <option value="smart">Smart</option>
+                                <option value="conventional">Conventional</option>
+                            </select>
+                        </div>
+                        <div class="col">
+                            <label class="form-label small">Installation Date</label>
+                            <input type="date" name="installation_date" value="2026-01-01" class="form-control form-control-sm" required>
+                        </div>
+                    </div>
+                    <div id="meterMsg" class="small"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary btn-sm">Register</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+async function viewReadings(meterId, meterCode) {
+    document.getElementById('readingsModalTitle').textContent = `Recent Readings: ${meterCode}`;
+    const body = document.getElementById('readingsBody');
+    body.innerHTML = '<tr><td colspan="5">Loading...</td></tr>';
+    new bootstrap.Modal(document.getElementById('readingsModal')).show();
+    try {
+        const res = await apiFetch(`/api/v1/meters/${meterId}/readings?limit=30`);
+        body.innerHTML = res.data.map(r => `
+            <tr>
+                <td>${r.reading_timestamp}</td>
+                <td class="fw-semibold">${r.units_consumed}</td>
+                <td>${r.voltage ?? '-'}</td>
+                <td>${r.power_factor ?? '-'}</td>
+                <td>${r.reading_status}</td>
+            </tr>
+        `).join('') || '<tr><td colspan="5">No readings available.</td></tr>';
+    } catch (e) {
+        body.innerHTML = `<tr><td colspan="5" class="text-danger">${e.message}</td></tr>`;
+    }
+}
+
+document.getElementById('addMeterForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const payload = Object.fromEntries(new FormData(e.target).entries());
+    try {
+        await apiFetch('/api/v1/meters', { method: 'POST', body: JSON.stringify(payload) });
+        location.reload();
+    } catch (err) {
+        document.getElementById('meterMsg').textContent = err.message;
+    }
+});
+</script>
+{% endblock %}

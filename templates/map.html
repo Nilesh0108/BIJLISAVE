@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Hotspot Map{% endblock %}
+{% block page_title %}Geographic Anomaly Hotspot Map{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+{% endblock %}
+
+{% block content %}
+<div class="panel-card p-3 mb-3 d-flex gap-2 align-items-center flex-wrap">
+    <label class="small fw-semibold mb-0">Consumer Category:</label>
+    <select id="mapConsumerType" class="form-select form-select-sm" style="width: 180px;">
+        <option value="">All Categories</option>
+        <option value="residential">Residential</option>
+        <option value="commercial">Commercial</option>
+        <option value="industrial">Industrial</option>
+        <option value="agricultural">Agricultural</option>
+    </select>
+    <button class="btn btn-primary btn-sm" onclick="loadMapData()">Filter Map</button>
+    <div class="ms-auto small text-muted">
+        <span class="badge bg-danger">Critical/High</span>
+        <span class="badge bg-warning text-dark">Moderate</span>
+        <span class="badge bg-success">Normal / Low</span>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="panel-card p-2">
+            <div id="hotspotMap" style="height: 460px; border-radius: 8px; background: #e2e8f0;"></div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="panel-card p-3 h-100">
+            <h6 class="fw-semibold mb-2">Area &amp; Feeder Summary</h6>
+            <div class="table-responsive" style="max-height: 410px;">
+                <table class="table table-sm small mb-0">
+                    <thead class="table-light">
+                        <tr><th>Area</th><th>Meters</th><th>Anomalies</th><th>Avg Risk</th></tr>
+                    </thead>
+                    <tbody id="areaHotspotBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+let mapInstance = null;
+let markerLayer = null;
+
+async function loadMapData() {
+    const type = document.getElementById('mapConsumerType').value;
+    const qs = type ? `?consumer_type=${encodeURIComponent(type)}` : '';
+    const res = await apiFetch('/api/v1/dashboard/areas' + qs);
+    const { areas, hotspots } = res.data;
+
+    document.getElementById('areaHotspotBody').innerHTML = areas.map(a => `
+        <tr>
+            <td class="fw-semibold">${a.area_name}</td>
+            <td>${a.meter_count}</td>
+            <td class="text-danger fw-semibold">${a.anomaly_count}</td>
+            <td>${a.avg_risk_score}</td>
+        </tr>
+    `).join('');
+
+    if (typeof L === 'undefined') {
+        document.getElementById('hotspotMap').innerHTML = '<div class="p-4 text-center text-muted">Interactive map tiles require internet access; area table on the right shows all hotspot counts.</div>';
+        return;
+    }
+
+    if (!mapInstance) {
+        mapInstance = L.map('hotspotMap').setView([12.9716, 77.5946], 11);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(mapInstance);
+        markerLayer = L.layerGroup().addTo(mapInstance);
+    } else {
+        markerLayer.clearLayers();
+    }
+
+    hotspots.forEach(m => {
+        if (!m.latitude || !m.longitude) return;
+        const color = (m.risk_category === 'Critical' || m.risk_category === 'High') ? '#dc2626'
+                    : (m.risk_category === 'Moderate' ? '#d97706' : '#16a34a');
+        L.circleMarker([m.latitude, m.longitude], {
+            radius: m.anomaly_count > 0 ? 8 : 5,
+            color: color,
+            fillColor: color,
+            fillOpacity: 0.75,
+        }).bindPopup(`
+            <strong>${m.meter_code}</strong> (${m.consumer_name})<br>
+            Area: ${m.area_name} | Feeder: ${m.feeder_code}<br>
+            Anomalies: ${m.anomaly_count} | Max Risk: ${m.max_risk_score} (${m.risk_category})
+        `).addTo(markerLayer);
+    });
+}
+document.addEventListener('DOMContentLoaded', loadMapData);
+</script>
+{% endblock %}
